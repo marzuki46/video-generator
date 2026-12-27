@@ -1,0 +1,71 @@
+{
+  "name": "Lagu Anak - Contoh",
+  "description": "Contoh proyek animasi anak.",
+  "target_duration_min": 1.0,
+  "render": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "bg_color": "#1a1a2e",
+    "font_size": 48,
+    "font_color": "#FFFFFF",
+    "subtitle_enabled": true,
+    "bgm_volume": 0.15,
+    "narration_volume": 1.0,
+    "voice": "id-ID-GadisNeural",
+    "tts_rate": "+0%",
+    "style": "anak"
+  },
+  "scenes": [
+    {
+      "id": "8781d7c084",
+      "title": "Pembuka",
+      "narration": "Halo teman-teman! Mari kita bernyanyi bersama hari ini.",
+      "image_prompt": "colorful cartoon kids waving hello, sunny park, bright colors, children's book illustration",
+      "duration_sec": 6,
+      "image_path": "",
+      "audio_path": "",
+      "background_music_path": "",
+      "transition": "fade",
+      "ken_burns": true
+    },
+    {
+      "id": "c0c1151c18",
+      "title": "Bait 1",
+      "narration": "Lihatlah bintang di langit, bersinar terang di malam hari.",
+      "image_prompt": "cute cartoon stars twinkling in night sky, moon smiling, children's illustration, soft colors",
+      "duration_sec": 6,
+      "image_path": "",
+      "audio_path": "",
+      "background_music_path": "",
+      "transition": "fade",
+      "ken_burns": true
+    },
+    {
+      "id": "a1383f3e0e",
+      "title": "Bait 2",
+      "narration": "Ayo belajar dan bermain, sambil tertawa riang gembira.",
+      "image_prompt": "happy cartoon children playing in playground, colorful, cheerful, children's book style",
+      "duration_sec": 6,
+      "image_path": "",
+      "audio_path": "",
+      "background_music_path": "",
+      "transition": "fade",
+      "ken_burns": true
+    },
+    {
+      "id": "d34639f537",
+      "title": "Penutup",
+      "narration": "Sampai jumpa teman-teman, sampai bertemu lagi!",
+      "image_prompt": "cartoon kids waving goodbye, rainbow background, cheerful children's illustration",
+      "duration_sec": 6,
+      "image_path": "",
+      "audio_path": "",
+      "background_music_path": "",
+      "transition": "fade",
+      "ken_burns": true
+    }
+  ],
+  "bgm_path": "",
+  "version": "1.0"
+}

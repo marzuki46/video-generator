@@ -1,0 +1,6 @@
+﻿{
+  "name": "Marzuki Video Generator",
+  "version": "1.2.0",
+  "channel": "stable",
+  "notes": "AI storyboard (ChatGPT browser/API) + real AI image generation + fixed EXE paths"
+}

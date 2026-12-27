@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local config / secrets (NEVER commit)
+config.json
+token_google.json
+*.token.json
+client_secret*.json
+
+# Generated
+output/
+projects/*.mp4
+*.log
+
+# Build artifacts
+dist/
+dist_new/
+build/
+build_new/
+*.spec
+
+# Cloned external repos (besar; gunakan install_repos.bat)
+repos/
+
+# OS
+Thumbs.db
+.DS_Store

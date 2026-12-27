@@ -1,0 +1,15 @@
+# Core (UI uses Tkinter built-in)
+Pillow>=10.0.0
+edge-tts>=6.1.0
+
+# Optional but recommended for local render reliability / extras
+moviepy>=1.0.3
+imageio-ffmpeg>=0.4.9
+
+# Optional: Google Drive sync (OAuth device flow) - not required for Colab workflow
+google-auth>=2.0.0
+google-auth-oauthlib>=1.0.0
+google-api-python-client>=2.0.0
+
+# Utility
+requests>=2.31.0
