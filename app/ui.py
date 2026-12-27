@@ -75,13 +75,14 @@ class AppUI:
         Button(box_project, text="Simpan Sebagai", command=self.save_project_as).pack(fill=X, padx=6, pady=2)
 
         # 2. Storyboard
-        box_story = ttk.LabelFrame(top, text="2. Storyboard")
+        box_story = ttk.LabelFrame(top, text="2. Storyboard (AI)")
         box_story.grid(row=0, column=1, sticky="nsew", padx=4, pady=4)
         Button(box_story, text="Generate Storyboard (Template)", command=self.generate_storyboard_ui, bg="#eef7ff").pack(fill=X, padx=6, pady=2)
-        Button(box_story, text="AI Storyboard (ChatGPT Browser)", command=self.ai_storyboard_chatgpt_browser, bg="#fff4dd").pack(fill=X, padx=6, pady=2)
-        Button(box_story, text="Import JSON dari ChatGPT", command=self.import_storyboard_json_ui, bg="#fff4dd").pack(fill=X, padx=6, pady=2)
-        Button(box_story, text="AI Storyboard (API Key)", command=self.ai_storyboard_api_ui).pack(fill=X, padx=6, pady=2)
+        Button(box_story, text="AI: ChatGPT (Web/Codex) - akun kamu", command=self.ai_storyboard_chatgpt_browser, bg="#fff4dd").pack(fill=X, padx=6, pady=2)
+        Button(box_story, text="AI: Gemini (Web) - akun Google kamu", command=self.ai_storyboard_gemini_browser, bg="#fff4dd").pack(fill=X, padx=6, pady=2)
+        Button(box_story, text="Import JSON hasil AI (paste)", command=self.import_storyboard_json_ui, bg="#e8fff0").pack(fill=X, padx=6, pady=2)
         Button(box_story, text="Export Storyboard TXT", command=self.export_storyboard_txt).pack(fill=X, padx=6, pady=2)
+        Label(box_story, text="Tanpa API key. Login pakai akun kamu di browser.", fg="#666", justify="left").pack(fill=X, padx=6, pady=4)
 
         # 3. Gambar & Audio
         box_media = ttk.LabelFrame(top, text="3. Gambar & Audio")
@@ -774,18 +775,17 @@ class AppUI:
                 self._progress_queue.put(("error", f"Gagal generate gambar: {e}"))
         threading.Thread(target=worker, daemon=True).start()
 
-    def ai_storyboard_chatgpt_browser(self):
-        """Safe 'auth ke akun ChatGPT': buka ChatGPT di browser (user login sendiri) + prompt otomatis."""
-        name = self._ask_string("AI Storyboard (ChatGPT)", "Judul video:", self.proj_name_var.get() or "Video Baru")
+    def _build_ai_prompt(self, provider_label: str):
+        name = self._ask_string(f"AI Storyboard ({provider_label})", "Judul video:", self.proj_name_var.get() or "Video Baru")
         if name is None:
-            return
-        theme = self._ask_string("AI Storyboard (ChatGPT)", "Tema/topik cerita:", "petualangan hewan")
+            return None
+        theme = self._ask_string(f"AI Storyboard ({provider_label})", "Tema/topik cerita:", "petualangan hewan")
         if theme is None:
-            return
-        dur = self._ask_string("AI Storyboard (ChatGPT)", "Target durasi (menit):", self.proj_target_var.get() or "12")
+            return None
+        dur = self._ask_string(f"AI Storyboard ({provider_label})", "Target durasi (menit):", self.proj_target_var.get() or "12")
         if dur is None:
-            return
-        extra = self._ask_string("AI Storyboard (ChatGPT)", "Catatan tambahan (gaya, karakter, pesan moral, dll):", "") or ""
+            return None
+        extra = self._ask_string(f"AI Storyboard ({provider_label})", "Catatan tambahan (gaya, karakter, pesan moral, dll):", "") or ""
         try:
             dur_min = float(dur)
         except Exception:
@@ -793,6 +793,13 @@ class AppUI:
         style = self.style_var.get() or "anak"
         audience = "anak-anak" if style == "anak" else "umum"
         prompt = build_chatgpt_storyboard_prompt(name, theme, style, dur_min, audience, extra)
+        return name, prompt
+
+    def _open_ai_prompt_flow(self, provider_label: str, url: str, login_note: str):
+        result = self._build_ai_prompt(provider_label)
+        if result is None:
+            return
+        name, prompt = result
         # copy to clipboard
         try:
             self.root.clipboard_clear()
@@ -800,28 +807,43 @@ class AppUI:
             self.root.update()
         except Exception:
             pass
-        # save prompt to file for reference
-        prompt_path = PROJECTS_DIR / (slugify(name) + "-chatgpt-prompt.txt")
+        prompt_path = PROJECTS_DIR / (slugify(name) + f"-{slugify(provider_label)}-prompt.txt")
         prompt_path.write_text(prompt, encoding="utf-8")
-        self.log(f"Prompt ChatGPT disimpan: {prompt_path}")
-        webbrowser.open("https://chatgpt.com/")
+        self.log(f"Prompt {provider_label} disimpan: {prompt_path}")
+        webbrowser.open(url)
         messagebox.showinfo(
-            "Prompt siap (ChatGPT)",
+            f"Prompt siap ({provider_label})",
             "Prompt storyboard sudah disalin ke clipboard dan disimpan ke file:\n"
             f"{prompt_path}\n\n"
             "Langkah berikutnya:\n"
-            "1. Browser akan membuka ChatGPT (login dengan akun ChatGPT kamu sendiri).\n"
+            f"1. Browser membuka {provider_label}. {login_note}\n"
             "2. Paste prompt (Ctrl+V) lalu kirim.\n"
-            "3. Copy JSON hasil dari ChatGPT.\n"
-            "4. Di aplikasi ini klik 'Import JSON Storyboard (dari ChatGPT)' lalu paste JSON-nya.\n\n"
-            "Aman: aplikasi TIDAK menyimpan password ChatGPT kamu."
+            "3. Copy JSON hasil dari AI.\n"
+            "4. Kembali ke aplikasi ini lalu klik 'Import JSON hasil AI (paste)'.\n\n"
+            "Aman: aplikasi TIDAK menyimpan password akun kamu. Tidak pakai API key."
+        )
+
+    def ai_storyboard_chatgpt_browser(self):
+        """ChatGPT Web (bisa Codex/ChatGPT) - user login akun sendiri, tanpa API."""
+        self._open_ai_prompt_flow(
+            "ChatGPT",
+            "https://chatgpt.com/",
+            "Login dengan akun ChatGPT kamu sendiri (web/Codex).",
+        )
+
+    def ai_storyboard_gemini_browser(self):
+        """Gemini Web - user login akun Google sendiri, tanpa API."""
+        self._open_ai_prompt_flow(
+            "Gemini",
+            "https://gemini.google.com/app",
+            "Login dengan akun Google kamu sendiri.",
         )
 
     def import_storyboard_json_ui(self):
         # Ask user to paste JSON
-        win = tk_toplevel(self.root, "Import Storyboard JSON (dari ChatGPT)")
+        win = tk_toplevel(self.root, "Import Storyboard JSON (dari AI)")
         win.geometry("900x600")
-        Label(win, text="Paste JSON storyboard dari ChatGPT di bawah ini, lalu klik Import:").pack(anchor="w", padx=8, pady=6)
+        Label(win, text="Paste JSON storyboard dari ChatGPT/Gemini di bawah ini, lalu klik Import:").pack(anchor="w", padx=8, pady=6)
         txt = Text(win, wrap="word")
         txt.pack(fill=BOTH, expand=True, padx=8, pady=4)
         # try load from clipboard
