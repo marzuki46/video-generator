@@ -78,11 +78,12 @@ class AppUI:
         box_story = ttk.LabelFrame(top, text="2. Storyboard (AI)")
         box_story.grid(row=0, column=1, sticky="nsew", padx=4, pady=4)
         Button(box_story, text="Generate Storyboard (Template)", command=self.generate_storyboard_ui, bg="#eef7ff").pack(fill=X, padx=6, pady=2)
-        Button(box_story, text="AI: ChatGPT (Web/Codex) - akun kamu", command=self.ai_storyboard_chatgpt_browser, bg="#fff4dd").pack(fill=X, padx=6, pady=2)
-        Button(box_story, text="AI: Gemini (Web) - akun Google kamu", command=self.ai_storyboard_gemini_browser, bg="#fff4dd").pack(fill=X, padx=6, pady=2)
+        Button(box_story, text="⭐ Buat Storyboard dengan AI (Default)", command=self.ai_storyboard_default, bg="#ffeec2").pack(fill=X, padx=6, pady=2)
+        Button(box_story, text="AI: Gemini (Web) - akun Google", command=self.ai_storyboard_gemini_browser).pack(fill=X, padx=6, pady=2)
+        Button(box_story, text="AI: ChatGPT (Web/Codex) - akun kamu", command=self.ai_storyboard_chatgpt_browser).pack(fill=X, padx=6, pady=2)
         Button(box_story, text="Import JSON hasil AI (paste)", command=self.import_storyboard_json_ui, bg="#e8fff0").pack(fill=X, padx=6, pady=2)
         Button(box_story, text="Export Storyboard TXT", command=self.export_storyboard_txt).pack(fill=X, padx=6, pady=2)
-        Label(box_story, text="Tanpa API key. Login pakai akun kamu di browser.", fg="#666", justify="left").pack(fill=X, padx=6, pady=4)
+        Label(box_story, text="Tanpa API key. Login sekali di browser, tersimpan lokal.", fg="#666", justify="left").pack(fill=X, padx=6, pady=4)
 
         # 3. Gambar & Audio
         box_media = ttk.LabelFrame(top, text="3. Gambar & Audio")
@@ -108,7 +109,7 @@ class AppUI:
         # 6. App / Update
         box_app = ttk.LabelFrame(top, text="6. Aplikasi")
         box_app.grid(row=0, column=5, sticky="nsew", padx=4, pady=4)
-        Button(box_app, text="Pengaturan", command=self.open_settings).pack(fill=X, padx=6, pady=2)
+        Button(box_app, text="Pengaturan / Koneksi Akun", command=self.open_settings).pack(fill=X, padx=6, pady=2)
         Button(box_app, text="Buat Shortcut Desktop", command=self.create_desktop_shortcut).pack(fill=X, padx=6, pady=2)
         Button(box_app, text="Cek Update", command=self.check_update_ui).pack(fill=X, padx=6, pady=2)
         Button(box_app, text="Terapkan Update (git pull)", command=self.apply_update_ui).pack(fill=X, padx=6, pady=2)
@@ -296,8 +297,14 @@ class AppUI:
         self.log_text.grid(row=1, column=0, sticky="ew")
 
     def _account_label(self) -> str:
-        email = (self.settings.google_account_email or "").strip()
-        return f"Akun Google: {email}" if email else "Akun Google: (belum diset)"
+        g = (self.settings.google_account_email or "").strip() or "(belum diset)"
+        ai = self.settings.ai_provider or "gemini"
+        if self.settings.ai_connected:
+            ai_name = (self.settings.gemini_account_email if ai == "gemini" else self.settings.chatgpt_account_email) or "terhubung"
+            ai_status = f"AI: {ai} ({ai_name})"
+        else:
+            ai_status = f"AI: {ai} (belum dihubungkan)"
+        return f"Google: {g} | {ai_status}"
 
     def log(self, msg: str) -> None:
         self.log_text.insert(END, msg.rstrip() + "\n")
@@ -810,6 +817,12 @@ class AppUI:
         prompt_path = PROJECTS_DIR / (slugify(name) + f"-{slugify(provider_label)}-prompt.txt")
         prompt_path.write_text(prompt, encoding="utf-8")
         self.log(f"Prompt {provider_label} disimpan: {prompt_path}")
+        # save local connection preference (no passwords)
+        provider_key = "gemini" if "gemini" in provider_label.lower() else "chatgpt"
+        self.settings.ai_provider = provider_key
+        self.settings.ai_connected = True
+        self.settings.save()
+        self.account_label_var.set(self._account_label())
         webbrowser.open(url)
         messagebox.showinfo(
             f"Prompt siap ({provider_label})",
@@ -820,8 +833,16 @@ class AppUI:
             "2. Paste prompt (Ctrl+V) lalu kirim.\n"
             "3. Copy JSON hasil dari AI.\n"
             "4. Kembali ke aplikasi ini lalu klik 'Import JSON hasil AI (paste)'.\n\n"
-            "Aman: aplikasi TIDAK menyimpan password akun kamu. Tidak pakai API key."
+            "Aman: aplikasi TIDAK menyimpan password akun kamu. Tidak pakai API key.\n"
+            "Koneksi AI default disimpan lokal (config.json, tidak di-push)."
         )
+
+    def ai_storyboard_default(self):
+        provider = (self.settings.ai_provider or "gemini").lower()
+        if provider == "chatgpt":
+            self.ai_storyboard_chatgpt_browser()
+        else:
+            self.ai_storyboard_gemini_browser()
 
     def ai_storyboard_chatgpt_browser(self):
         """ChatGPT Web (bisa Codex/ChatGPT) - user login akun sendiri, tanpa API."""
@@ -1037,9 +1058,21 @@ class AppUI:
         model_var = StringVar(value=self.settings.openai_model)
         Entry(win, textvariable=model_var, width=40).grid(row=6, column=1, padx=8, pady=4)
 
-        Label(win, text="OpenAI API Key (opsional):").grid(row=7, column=0, sticky="w", padx=8, pady=4)
+        Label(win, text="OpenAI API Key (opsional, tidak dipakai default):").grid(row=7, column=0, sticky="w", padx=8, pady=4)
         key_var = StringVar(value=self.settings.openai_api_key)
         Entry(win, textvariable=key_var, width=40, show="*").grid(row=7, column=1, padx=8, pady=4)
+
+        Label(win, text="AI Default (gemini/chatgpt):").grid(row=8, column=0, sticky="w", padx=8, pady=4)
+        ai_provider_var = StringVar(value=self.settings.ai_provider or "gemini")
+        ttk.Combobox(win, textvariable=ai_provider_var, values=["gemini", "chatgpt"], state="readonly", width=20).grid(row=8, column=1, sticky="w", padx=8, pady=4)
+
+        Label(win, text="Email akun Gemini/Google (label lokal):").grid(row=9, column=0, sticky="w", padx=8, pady=4)
+        gemini_email_var = StringVar(value=self.settings.gemini_account_email)
+        Entry(win, textvariable=gemini_email_var, width=40).grid(row=9, column=1, padx=8, pady=4)
+
+        Label(win, text="Email akun ChatGPT (label lokal):").grid(row=10, column=0, sticky="w", padx=8, pady=4)
+        chatgpt_email_var = StringVar(value=self.settings.chatgpt_account_email)
+        Entry(win, textvariable=chatgpt_email_var, width=40).grid(row=10, column=1, padx=8, pady=4)
 
         def save():
             self.settings.google_account_email = email_var.get().strip()
@@ -1050,14 +1083,20 @@ class AppUI:
             self.settings.openai_base_url = base_var.get().strip() or "https://api.openai.com/v1"
             self.settings.openai_model = model_var.get().strip() or "gpt-4o-mini"
             self.settings.openai_api_key = key_var.get().strip()
+            self.settings.ai_provider = (ai_provider_var.get().strip() or "gemini").lower()
+            self.settings.gemini_account_email = gemini_email_var.get().strip()
+            self.settings.chatgpt_account_email = chatgpt_email_var.get().strip()
+            # mark connected if user set a default provider (local preference)
+            if self.settings.gemini_account_email or self.settings.chatgpt_account_email or self.settings.google_account_email:
+                self.settings.ai_connected = True
             self.settings.save()
             self.account_label_var.set(self._account_label())
             self.voice_var.set(self.settings.tts_voice)
-            self.log("Pengaturan disimpan.")
+            self.log("Pengaturan disimpan (lokal).")
             win.destroy()
 
-        Button(win, text="Simpan", command=save, bg="#d9f2d9").grid(row=8, column=1, sticky="e", padx=8, pady=10)
-        Label(win, text="Catatan: Password Google/ChatGPT TIDAK disimpan. ChatGPT browser = login akun kamu sendiri.\nAPI key (jika dipakai) disimpan lokal di config.json (gitignored).", fg="#666", justify="left").grid(row=9, column=0, columnspan=2, sticky="w", padx=8, pady=(0,8))
+        Button(win, text="Simpan", command=save, bg="#d9f2d9").grid(row=11, column=1, sticky="e", padx=8, pady=10)
+        Label(win, text="Aman: password/token TIDAK disimpan. Login Gemini/ChatGPT/Google dilakukan di browser (akun kamu sendiri).\nPengaturan ini disimpan lokal di config.json (gitignored, tidak di-push).", fg="#666", justify="left").grid(row=12, column=0, columnspan=2, sticky="w", padx=8, pady=(0,8))
 
     def open_output_folder(self):
         out = Path(self.output_var.get().strip() or str(OUTPUT_DIR)).parent

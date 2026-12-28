@@ -49,6 +49,11 @@ class AppSettings:
     ffmpeg_path: str = "ffmpeg"  # assume on PATH; user can override
     # Colab notebook filename
     colab_notebook_name: str = "Video_Generator_Colab.ipynb"
+    # AI connection (local only, gitignored). NO passwords/tokens stored.
+    ai_provider: str = "gemini"  # gemini | chatgpt
+    gemini_account_email: str = ""
+    chatgpt_account_email: str = ""
+    ai_connected: bool = False
     # Optional AI (OpenAI-compatible) for storyboard generation. Key stored locally in config.json (gitignored).
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
