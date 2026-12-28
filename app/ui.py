@@ -25,6 +25,8 @@ from .storyboard import StoryRequest, generate_storyboard, storyboard_to_text
 from .image_gen import generate_placeholder_images, generate_images_pollinations
 from .updater import get_local_version_str, check_git_update, apply_git_update
 from .ai_storyboard import build_chatgpt_storyboard_prompt, parse_storyboard_json, generate_storyboard_via_openai_compatible
+from . import project_store
+from .dashboard import DashboardWindow
 
 
 class AppUI:
@@ -68,6 +70,7 @@ class AppUI:
         # 1. Project
         box_project = ttk.LabelFrame(top, text="1. Proyek")
         box_project.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
+        Button(box_project, text="📊 Dashboard Proyek & Hasil", command=self.open_dashboard, bg="#e8f4ff", width=22).pack(fill=X, padx=6, pady=2)
         Button(box_project, text="Baru: Lagu Anak", command=self.new_kids_project, width=18).pack(fill=X, padx=6, pady=2)
         Button(box_project, text="Baru: Film Pendek", command=self.new_film_project, width=18).pack(fill=X, padx=6, pady=2)
         Button(box_project, text="Buka Proyek", command=self.open_project).pack(fill=X, padx=6, pady=2)
@@ -326,7 +329,7 @@ class AppUI:
         self.bgm_vol_var.set(str(p.render.bgm_volume))
         self._refresh_scene_list()
         self._update_total_duration()
-        default_out = OUTPUT_DIR / f"{slugify(p.name) or 'output'}.mp4"
+        default_out = project_store.project_videos_dir(p) / f"{slugify(p.name) or 'output'}.mp4"
         self.output_var.set(str(default_out))
         self.log(f"Proyek dimuat: {p.name} ({len(p.scenes)} scene)")
 
@@ -433,11 +436,11 @@ class AppUI:
     def save_project(self):
         self._collect_project_settings()
         self._apply_scene_from_ui(quiet=True)
-        if not self.current_project_path:
-            self.save_project_as()
-            return
         try:
-            self.project.save(self.current_project_path)
+            if not self.current_project_path:
+                # auto-save ke folder khusus proyek: projects/<slug>/project.json
+                self.current_project_path = project_store.project_json_path(self.project)
+            project_store.save_project(self.project, self.current_project_path)
             self.log(f"Proyek disimpan: {self.current_project_path}")
         except Exception as e:
             messagebox.showerror("Gagal simpan", str(e))
@@ -445,19 +448,18 @@ class AppUI:
     def save_project_as(self):
         self._collect_project_settings()
         self._apply_scene_from_ui(quiet=True)
-        name = slugify(self.project.name) + ".json"
+        pdir = project_store.project_dir(self.project)
         path = filedialog.asksaveasfilename(
             title="Simpan Proyek",
-            initialdir=str(PROJECTS_DIR),
-            initialfile=name,
+            initialdir=str(pdir),
+            initialfile="project.json",
             defaultextension=".json",
             filetypes=[("JSON Project", "*.json")],
         )
         if not path:
             return
         try:
-            self.current_project_path = Path(path)
-            self.project.save(self.current_project_path)
+            self.current_project_path = project_store.save_project(self.project, Path(path))
             self.log(f"Proyek disimpan: {self.current_project_path}")
         except Exception as e:
             messagebox.showerror("Gagal simpan", str(e))
@@ -704,13 +706,15 @@ class AppUI:
                     self.progress_bar["value"] = 100
                     self.progress_var.set(f"Selesai: {item[1]}")
                     self.log(f"=== RENDER SELESAI: {item[1]} ===")
+                    self._refresh_dashboard_if_open()
                     messagebox.showinfo("Selesai", f"Video berhasil dibuat:\n{item[1]}")
                 elif kind == "done_images":
                     self.progress_bar["value"] = 100
                     self.progress_var.set(f"Gambar siap: {item[1]}")
-                    self.log(f"Gambar placeholder selesai: {item[1]}")
+                    self.log(f"Gambar selesai: {item[1]}")
                     self._refresh_scene_list()
-                    messagebox.showinfo("Selesai", f"Gambar placeholder dibuat di:\n{item[1]}\n\nScene sudah di-link ke gambar. Kamu bisa lanjut Render Video.")
+                    self._refresh_dashboard_if_open()
+                    messagebox.showinfo("Selesai", f"Gambar dibuat di:\n{item[1]}\n\nScene sudah di-link ke gambar. Kamu bisa lanjut Render Video atau cek Dashboard Proyek.")
                 elif kind == "render_finished":
                     self._rendering = False
                     self.render_btn.config(state="normal")
@@ -765,7 +769,7 @@ class AppUI:
             "Yes = AI gambar storyboard (nyata)\n"
             "No  = Placeholder slide teks saja"
         )
-        out_dir = ASSETS_DIR / "images" / slugify(self.project.name)
+        out_dir = project_store.project_images_dir(self.project)
         self.log(f"Generate gambar ke: {out_dir} ({'AI Pollinations' if use_ai else 'placeholder'})")
 
         def worker():
@@ -1098,8 +1102,45 @@ class AppUI:
         Button(win, text="Simpan", command=save, bg="#d9f2d9").grid(row=11, column=1, sticky="e", padx=8, pady=10)
         Label(win, text="Aman: password/token TIDAK disimpan. Login Gemini/ChatGPT/Google dilakukan di browser (akun kamu sendiri).\nPengaturan ini disimpan lokal di config.json (gitignored, tidak di-push).", fg="#666", justify="left").grid(row=12, column=0, columnspan=2, sticky="w", padx=8, pady=(0,8))
 
+    def _refresh_dashboard_if_open(self):
+        win = getattr(self, "_dashboard_win", None)
+        if win is not None:
+            try:
+                if win.winfo_exists():
+                    win.refresh()
+            except Exception:
+                pass
+
+    def open_dashboard(self):
+        try:
+            if getattr(self, "_dashboard_win", None) is not None:
+                try:
+                    if self._dashboard_win.winfo_exists():
+                        self._dashboard_win.refresh()
+                        self._dashboard_win.lift()
+                        self._dashboard_win.focus_force()
+                        return
+                except Exception:
+                    pass
+            self._dashboard_win = DashboardWindow(self.root, on_open_project=self.open_project_from_path)
+            self._dashboard_win.lift()
+            self._dashboard_win.focus_force()
+        except Exception as e:
+            messagebox.showerror("Gagal buka dashboard", str(e))
+
+    def open_project_from_path(self, path):
+        try:
+            p = Path(path)
+            self.project = Project.load(p)
+            self.current_project_path = p
+            self.selected_scene_index = None
+            self._load_project_into_ui()
+            self.log(f"Proyek dibuka dari dashboard: {p}")
+        except Exception as e:
+            messagebox.showerror("Gagal buka proyek", str(e))
+
     def open_output_folder(self):
-        out = Path(self.output_var.get().strip() or str(OUTPUT_DIR)).parent
+        out = Path(self.output_var.get().strip()).parent if self.output_var.get().strip() else project_store.project_videos_dir(self.project)
         out.mkdir(parents=True, exist_ok=True)
         if os.name == "nt":
             os.startfile(str(out))  # type: ignore[attr-defined]
